@@ -9,7 +9,7 @@
 | 2 | Persistencia Room (reemplazo atómico + metadatos de sincronización) | 2 | ✅ Hecho | 100% |
 | 3 | Repositorios (flota, operaciones, operador) | 1, 2 | ✅ Hecho | 100% |
 | 4 | ViewModel + UiState con StateFlow | 1, 2, 3, 4 | ✅ Hecho (se verifica en etapa 6) | 100% |
-| 5 | UI Compose desacoplada | 1, 2, 3, 4 | ⬜ Pendiente | 0% |
+| 5 | UI Compose desacoplada | 1, 2, 3, 4 | ✅ Hecho (se verifica en etapa 6) | 100% |
 | 6 | Pruebas manuales en el celular | todas | ⬜ Pendiente | 0% |
 | 7 | Cierre: limpieza, README de solución y preparación de la defensa | — | ⬜ Pendiente | 0% |
 
@@ -75,7 +75,7 @@ Paquete `ui/`. `RobotViewModel(repo, operatorRepo, savedStateHandle)` creado con
   - Nunca reintentar automáticamente.
 - **Operador:** `OperatorUiState` (`Idle`, `Loading`, `Success`, `Error`) + `consultarOperador()` con guarda anti-duplicado.
 
-### Etapa 5 — UI Compose
+### Etapa 5 — UI Compose ✅
 - `MainActivity`: solo `val vm: RobotViewModel by viewModels { RobotViewModel.Factory }` + `setContent { RobotScreen(vm) }`.
 - `RobotScreen(state, onRefresh, onFilterChange, onSearchChange, onOperation, onOperator)` **sin** Retrofit/Room/scope de red; recolecta con `collectAsStateWithLifecycle()`. Sin `LaunchedEffect` de carga.
 - Componentes: tarjeta operador, buscador, `SegmentedButton`/`FilterChip` "Todos / Críticos", botón Actualizar + banner de estado (cargando, vacía confirmada, error sin datos, error con datos + hora de última sincronización), lista con estado, batería, antigüedad, marca de crítico, botón "Solicitar operación" habilitado según `eligibility`, motivo de bloqueo y resultado de la última solicitud (en curso / aceptada — no implica ejecución / rechazada / resultado desconocido).
