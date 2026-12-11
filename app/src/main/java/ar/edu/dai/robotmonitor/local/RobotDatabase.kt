@@ -10,9 +10,10 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-// Infraestructura disponible, todavía no integrada en la aplicación inicial.
 @Entity(tableName = "robots")
 data class RobotEntity(
     @PrimaryKey val id: String,
@@ -23,19 +24,52 @@ data class RobotEntity(
     val updatedAt: Long
 )
 
-@Dao
-interface RobotDao {
-    @Query("SELECT * FROM robots ORDER BY id")
-    fun observarTodos(): Flow<List<RobotEntity>>
-
-    @Query("DELETE FROM robots")
-    suspend fun eliminarTodos()
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertarTodos(robots: List<RobotEntity>)
+/**
+ * Fila única que registra la última consulta HTTP exitosa. Permite distinguir
+ * "nunca se sincronizó" (sin fila) de "flota vacía confirmada" (fila + tabla robots vacía).
+ */
+@Entity(tableName = "fleet_sync")
+data class FleetSyncEntity(
+    @PrimaryKey val id: Int = SINGLETON_ID,
+    val lastSuccessAt: Long
+) {
+    companion object { const val SINGLETON_ID = 0 }
 }
 
-@Database(entities = [RobotEntity::class], version = 1, exportSchema = false)
+@Dao
+abstract class RobotDao {
+    @Query("SELECT * FROM robots ORDER BY id")
+    abstract fun observarTodos(): Flow<List<RobotEntity>>
+
+    @Query("SELECT * FROM robots WHERE id = :id")
+    abstract suspend fun obtener(id: String): RobotEntity?
+
+    @Query("SELECT * FROM fleet_sync WHERE id = ${FleetSyncEntity.SINGLETON_ID}")
+    abstract fun observarSync(): Flow<FleetSyncEntity?>
+
+    @Query("DELETE FROM robots")
+    protected abstract suspend fun eliminarTodos()
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    protected abstract suspend fun insertarTodos(robots: List<RobotEntity>)
+
+    @Upsert
+    protected abstract suspend fun guardarSync(sync: FleetSyncEntity)
+
+    /**
+     * Reemplaza la flota completa y registra la sincronización en una única transacción:
+     * los observadores nunca ven un estado intermedio (tabla vacía a mitad del reemplazo)
+     * y, si algo falla (p. ej. IDs duplicados), se revierte todo y se conservan los datos previos.
+     */
+    @Transaction
+    open suspend fun reemplazarFlota(robots: List<RobotEntity>, syncAt: Long) {
+        eliminarTodos()
+        if (robots.isNotEmpty()) insertarTodos(robots)
+        guardarSync(FleetSyncEntity(lastSuccessAt = syncAt))
+    }
+}
+
+@Database(entities = [RobotEntity::class, FleetSyncEntity::class], version = 2, exportSchema = false)
 abstract class RobotDatabase : RoomDatabase() {
     abstract fun robotDao(): RobotDao
 
@@ -43,7 +77,10 @@ abstract class RobotDatabase : RoomDatabase() {
         @Volatile private var instance: RobotDatabase? = null
         fun get(context: Context): RobotDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext,
-                RobotDatabase::class.java, "robots.db").build().also { instance = it }
+                RobotDatabase::class.java, "robots.db")
+                // La versión 1 nunca se integró ni guardó datos: no hay nada que migrar.
+                .fallbackToDestructiveMigration()
+                .build().also { instance = it }
         }
     }
 }
