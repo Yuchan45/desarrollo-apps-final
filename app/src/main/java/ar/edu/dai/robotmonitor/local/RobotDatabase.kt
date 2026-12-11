@@ -36,6 +36,8 @@ data class FleetSyncEntity(
     companion object { const val SINGLETON_ID = 0 }
 }
 
+data class FleetSnapshotRow(val robots: List<RobotEntity>, val sync: FleetSyncEntity?)
+
 @Dao
 abstract class RobotDao {
     @Query("SELECT * FROM robots ORDER BY id")
@@ -46,6 +48,16 @@ abstract class RobotDao {
 
     @Query("SELECT * FROM fleet_sync WHERE id = ${FleetSyncEntity.SINGLETON_ID}")
     abstract fun observarSync(): Flow<FleetSyncEntity?>
+
+    @Query("SELECT * FROM robots ORDER BY id")
+    protected abstract suspend fun obtenerTodos(): List<RobotEntity>
+
+    @Query("SELECT * FROM fleet_sync WHERE id = ${FleetSyncEntity.SINGLETON_ID}")
+    protected abstract suspend fun obtenerSync(): FleetSyncEntity?
+
+    /** Lee robots y sincronización en la misma transacción: nunca mezcla dos reemplazos distintos. */
+    @Transaction
+    open suspend fun leerSnapshot(): FleetSnapshotRow = FleetSnapshotRow(obtenerTodos(), obtenerSync())
 
     @Query("DELETE FROM robots")
     protected abstract suspend fun eliminarTodos()

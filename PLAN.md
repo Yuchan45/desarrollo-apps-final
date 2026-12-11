@@ -7,8 +7,8 @@
 | 0 | Preparación del entorno | — | ✅ Hecho | 100% |
 | 1 | Modelo de dominio y reglas puras | 3, 4 | ✅ Hecho | 100% |
 | 2 | Persistencia Room (reemplazo atómico + metadatos de sincronización) | 2 | ✅ Hecho | 100% |
-| 3 | Repositorios (flota, operaciones, operador) | 1, 2 | ⬜ Pendiente | 0% |
-| 4 | ViewModel + UiState con StateFlow | 1, 2, 3, 4 | ⬜ Pendiente | 0% |
+| 3 | Repositorios (flota, operaciones, operador) | 1, 2 | ✅ Hecho | 100% |
+| 4 | ViewModel + UiState con StateFlow | 1, 2, 3, 4 | ✅ Hecho (se verifica en etapa 6) | 100% |
 | 5 | UI Compose desacoplada | 1, 2, 3, 4 | ⬜ Pendiente | 0% |
 | 6 | Pruebas manuales en el celular | todas | ⬜ Pendiente | 0% |
 | 7 | Cierre: limpieza, README de solución y preparación de la defensa | — | ⬜ Pendiente | 0% |
@@ -47,7 +47,7 @@ Archivo `local/RobotDatabase.kt` (modificar lo necesario).
 - Mappers `RobotDto → RobotEntity → Robot`.
 - Room sobrevive naturalmente a la muerte del proceso; un error HTTP **no** toca la tabla.
 
-### Etapa 3 — Repositorios
+### Etapa 3 — Repositorios ✅
 Paquete `data/`.
 - `RobotRepository`
   - `observarFlota(): Flow<FleetSnapshot>` (robots + `lastSuccessAt?`) desde Room (fuente única de verdad).
@@ -57,7 +57,7 @@ Paquete `data/`.
 - `OperatorRepository`: lee `operatorSource` en `Dispatchers.IO`, elige `publicOperator` o `mockOperator`, devuelve `OperatorInfo(origen, nombre, usuario)`. Sin fallback automático.
 - `AppContainer` (en una clase `RobotApp : Application`, registrada en el Manifest) con `MockSettings`, `ApiClient`, `RobotDatabase` y los repos como singletons. **No se modifica `mock/`.**
 
-### Etapa 4 — ViewModel + UiState
+### Etapa 4 — ViewModel + UiState ✅
 Paquete `ui/`. `RobotViewModel(repo, operatorRepo, savedStateHandle)` creado con `viewModelFactory { initializer { … } }` y `by viewModels()`.
 - **Carga inicial controlada:** `init { refrescar() }` (una sola vez por ViewModel, no se repite al rotar ni al recomponer). Ignorar `refrescar()` si ya hay un Job activo.
 - **Filtro y búsqueda:** `SavedStateHandle.getStateFlow("filter", ALL)` y `("search", "")` → sobreviven rotación (y muerte del proceso).
