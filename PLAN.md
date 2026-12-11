@@ -8,9 +8,9 @@
 | 1 | Modelo de dominio y reglas puras | 3, 4 | ✅ Hecho | 100% |
 | 2 | Persistencia Room (reemplazo atómico + metadatos de sincronización) | 2 | ✅ Hecho | 100% |
 | 3 | Repositorios (flota, operaciones, operador) | 1, 2 | ✅ Hecho | 100% |
-| 4 | ViewModel + UiState con StateFlow | 1, 2, 3, 4 | ✅ Hecho (se verifica en etapa 6) | 100% |
-| 5 | UI Compose desacoplada | 1, 2, 3, 4 | ✅ Hecho (se verifica en etapa 6) | 100% |
-| 6 | Pruebas manuales en el celular | todas | ⬜ Pendiente | 0% |
+| 4 | ViewModel + UiState con StateFlow | 1, 2, 3, 4 | ✅ Hecho | 100% |
+| 5 | UI Compose desacoplada | 1, 2, 3, 4 | ✅ Hecho | 100% |
+| 6 | Pruebas manuales en el celular | todas | ✅ Hecho | 100% |
 | 7 | Cierre: limpieza, README de solución y preparación de la defensa | — | ⬜ Pendiente | 0% |
 
 Referencias: ⬜ Pendiente · 🟡 En curso · ✅ Hecho · ⚠️ Bloqueado
@@ -80,7 +80,7 @@ Paquete `ui/`. `RobotViewModel(repo, operatorRepo, savedStateHandle)` creado con
 - `RobotScreen(state, onRefresh, onFilterChange, onSearchChange, onOperation, onOperator)` **sin** Retrofit/Room/scope de red; recolecta con `collectAsStateWithLifecycle()`. Sin `LaunchedEffect` de carga.
 - Componentes: tarjeta operador, buscador, `SegmentedButton`/`FilterChip` "Todos / Críticos", botón Actualizar + banner de estado (cargando, vacía confirmada, error sin datos, error con datos + hora de última sincronización), lista con estado, batería, antigüedad, marca de crítico, botón "Solicitar operación" habilitado según `eligibility`, motivo de bloqueo y resultado de la última solicitud (en curso / aceptada — no implica ejecución / rechazada / resultado desconocido).
 
-### Etapa 6 — Pruebas manuales en el celular
+### Etapa 6 — Pruebas manuales en el celular ✅
 Ver sección siguiente. Registrar resultado de cada caso (OK/Falla).
 
 ### Etapa 7 — Cierre
@@ -106,36 +106,36 @@ Activar la rotación automática en el celular. Tras cambiar el escenario, pulsa
 
 ### Casos
 
-| # | Escenario / acción | Resultado esperado | Consigna |
-|---|---|---|---|
-| T1 | Instalación limpia (`adb shell pm clear ar.edu.dai.robotmonitor`), `normal.json`, abrir | Indicador de carga inicial → 3 robots. logcat: **un** `GET /robots #1` | 1, 2 |
-| T2 | Rotar varias veces / esperar en pantalla | No aparecen nuevos GET en logcat; datos se mantienen | 1 |
-| T3 | `normal.json`, filtro **Críticos** (búsqueda vacía) | Solo R02 (15%) y R03 (ERROR) | 3 |
-| T4 | Con filtro Críticos activo, rotar | Sigue en Críticos | 3 |
-| T5 | Con Críticos activo: `low_battery.json` → Actualizar | Aparece R01 (10%) sin tocar el filtro | 3 |
-| T6 | `recovered.json` → Actualizar | R03 sale de críticos (IDLE 80%); R01 y R02 siguen | 3 |
-| T7 | `threshold.json` → Actualizar, filtro Todos | R02 con 20%: no es crítico y **sí** puede solicitar | 3, 4 |
-| T8 | `normal.json`: revisar R02 y R03 | Botón deshabilitado con motivo (batería < 20% / estado ERROR) | 4 |
-| T9 | `working.json` → Actualizar | R01 bloqueado: "estado WORKING, se requiere IDLE" | 4 |
-| T10 | `stale.json` → Actualizar | Todos bloqueados por telemetría > 30 s | 4 |
-| T11 | `normal.json` → Actualizar y esperar ~30 s sin actualizar | El botón de R01 se deshabilita solo por antigüedad | 4 |
-| T12 | `normal.json`, R01 → Solicitar | "En curso" (botón deshabilitado ~1,8 s) → "Aceptada (no confirma ejecución física)" | 4 |
-| T13 | Tocar Solicitar de R01 varias veces rápido | logcat: un solo `POST /robots/R01/operations` | 4 |
-| T14 | `operation_rejected.json`, R01 → Solicitar | "Rechazada explícitamente" + detalle del gateway | 4 |
-| T15 | `operation_timeout.json`, R01 → Solicitar | "Resultado desconocido (falla de comunicación)" | 4 |
-| T16 | Solicitar y rotar durante "En curso" | Un solo POST; el resultado aparece tras rotar | 4 |
-| T17 | Tras T15: `normal.json` → Actualizar | No se reenvía el POST (logcat), el resultado desconocido sigue visible | 4 |
-| T18 | Solicitar, pulsar Home, volver a los 5 s | Resultado final visible | 4 |
-| T19 | Con datos: `http_error.json` → Actualizar | Robots siguen visibles + banner "error, mostrando datos guardados de HH:MM:SS" | 2 |
-| T20 | Con datos: `timeout.json` → Actualizar | Igual que T19 | 2 |
-| T21 | `empty.json` → Actualizar | "Flota vacía confirmada" (lista vacía, sin error) | 2 |
-| T22 | `pm clear` → `cambiar-mock.ps1 escenarios\http_error.json` → abrir | "Error sin datos" (distinto de flota vacía y de carga) | 2 |
-| T23 | `normal.json` → Actualizar → `http_error.json` → Home → `adb shell am kill ar.edu.dai.robotmonitor` → abrir | Robots de Room visibles + banner de error de la nueva consulta | 2 |
-| T24 | Igual que T23 con `empty.json` previo | Tras reabrir con error: vacía confirmada + error (no "error sin datos") | 2 |
-| T25 | Filtro Críticos → Home → `am kill` → abrir | Filtro conservado (SavedStateHandle) | 3 |
-| T26 | Opciones de desarrollador → "No conservar actividades": Solicitar → Home → volver | Si el proceso sigue vivo, resultado visible; sin reenvío | 4 |
-| T27 | `normal.json` (PUBLIC, con Internet) → Consultar operador | "HTTPS público: Leanne Graham (Bret)" | 1 |
-| T28 | Modo avión → Consultar operador | Mensaje de error (≤ 8 s), sin fallback al mock | 1 |
-| T29 | `operator_mock.json` → Consultar operador (modo avión) | "Mock local: Operador de laboratorio (demo)" | 1 |
-| T30 | Búsqueda "nex" / "R03" con filtro Todos | Filtra por nombre o ID; combina con el filtro Críticos | 3 |
-| T31 | `custom.json` (editar valores, p. ej. batería 19 / ageSeconds 31) | Reglas aplicadas sobre datos arbitrarios | 3, 4 |
+| # | Escenario / acción | Resultado esperado | Consigna | Estado |
+|---|---|---|---|---|
+| T1 | Instalación limpia (`adb shell pm clear ar.edu.dai.robotmonitor`), `normal.json`, abrir | Indicador de carga inicial → 3 robots. logcat: **un** `GET /robots #1` | 1, 2 | ✅ |
+| T2 | Rotar varias veces / esperar en pantalla | No aparecen nuevos GET en logcat; datos se mantienen | 1 | ✅ |
+| T3 | `normal.json`, filtro **Críticos** (búsqueda vacía) | Solo R02 (15%) y R03 (ERROR) | 3 | ✅ |
+| T4 | Con filtro Críticos activo, rotar | Sigue en Críticos | 3 | ✅ |
+| T5 | Con Críticos activo: `low_battery.json` → Actualizar | Aparece R01 (10%) sin tocar el filtro | 3 | ✅ |
+| T6 | `recovered.json` → Actualizar | R03 sale de críticos (IDLE 80%); R01 y R02 siguen | 3 | ✅ |
+| T7 | `threshold.json` → Actualizar, filtro Todos | R02 con 20%: no es crítico y **sí** puede solicitar | 3, 4 | ✅ |
+| T8 | `normal.json`: revisar R02 y R03 | Botón deshabilitado con motivo (batería < 20% / estado ERROR) | 4 | ✅ |
+| T9 | `working.json` → Actualizar | R01 bloqueado: "estado WORKING, se requiere IDLE" | 4 | ✅ |
+| T10 | `stale.json` → Actualizar | Todos bloqueados por telemetría > 30 s | 4 | ✅ |
+| T11 | `normal.json` → Actualizar y esperar ~30 s sin actualizar | El botón de R01 se deshabilita solo por antigüedad | 4 | ✅ |
+| T12 | `normal.json`, R01 → Solicitar | "En curso" (botón deshabilitado ~1,8 s) → "Aceptada (no confirma ejecución física)" | 4 | ✅ |
+| T13 | Tocar Solicitar de R01 varias veces rápido | logcat: un solo `POST /robots/R01/operations` | 4 | ✅ |
+| T14 | `operation_rejected.json`, R01 → Solicitar | "Rechazada explícitamente" + detalle del gateway | 4 | ✅ |
+| T15 | `operation_timeout.json`, R01 → Solicitar | "Resultado desconocido (falla de comunicación)" | 4 | ✅ |
+| T16 | Solicitar y rotar durante "En curso" | Un solo POST; el resultado aparece tras rotar | 4 | ✅ |
+| T17 | Tras T15: `normal.json` → Actualizar | No se reenvía el POST (logcat), el resultado desconocido sigue visible | 4 | ✅ |
+| T18 | Solicitar, pulsar Home, volver a los 5 s | Resultado final visible | 4 | ✅ |
+| T19 | Con datos: `http_error.json` → Actualizar | Robots siguen visibles + banner "error, mostrando datos guardados de HH:MM:SS" | 2 | ✅ |
+| T20 | Con datos: `timeout.json` → Actualizar | Igual que T19 | 2 | ✅ |
+| T21 | `empty.json` → Actualizar | "Flota vacía confirmada" (lista vacía, sin error) | 2 | ✅ |
+| T22 | `pm clear` → `cambiar-mock.ps1 escenarios\http_error.json` → abrir | "Error sin datos" (distinto de flota vacía y de carga) | 2 | ✅ |
+| T23 | `normal.json` → Actualizar → `http_error.json` → Home → `adb shell am kill ar.edu.dai.robotmonitor` → abrir | Robots de Room visibles + banner de error de la nueva consulta | 2 | ✅ |
+| T24 | Igual que T23 con `empty.json` previo | Tras reabrir con error: vacía confirmada + error (no "error sin datos") | 2 | ✅ |
+| T25 | Filtro Críticos → Home → `am kill` → abrir | Filtro conservado (SavedStateHandle) | 3 | ✅ |
+| T26 | Opciones de desarrollador → "No conservar actividades": Solicitar → Home → volver | Si el proceso sigue vivo, resultado visible; sin reenvío | 4 | ✅ |
+| T27 | `normal.json` (PUBLIC, con Internet) → Consultar operador | "HTTPS público: Leanne Graham (Bret)" | 1 | ✅ |
+| T28 | Modo avión → Consultar operador | Mensaje de error (≤ 8 s), sin fallback al mock | 1 | ✅ |
+| T29 | `operator_mock.json` → Consultar operador (modo avión) | "Mock local: Operador de laboratorio (demo)" | 1 | ✅ |
+| T30 | Búsqueda "nex" / "R03" con filtro Todos | Filtra por nombre o ID; combina con el filtro Críticos | 3 | ✅ |
+| T31 | `custom.json` (editar valores, p. ej. batería 19 / ageSeconds 31) | Reglas aplicadas sobre datos arbitrarios | 3, 4 | ✅ |
